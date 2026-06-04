@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import uuid
+from datetime import datetime
 from pathlib import Path
 
 import aiofiles
@@ -12,16 +13,22 @@ from loguru import logger
 
 from app.config import settings
 from app.models.schemas import (
+    AssemblyTreeResponse,
     AssociateRequest,
     AssociationResult,
+    DiagramRequest,
+    DiagramResult,
     DrawingParseResult,
+    ExplodedViewResponse,
     HealthResponse,
     ProcessResult,
     UploadResponse,
 )
+from app.services.diagram_generator import DiagramGenerator
 from app.services.drawing_parser import DrawingParser
 from app.services.mark_detector import MarkDetector
 from app.services.ocr_recognizer import OCRRecognizer
+from app.services.relationship_builder import RelationshipBuilder
 from app.services.text_associator import TextAssociator
 
 router = APIRouter(prefix="/api/v1", tags=["patent-mark"])
@@ -30,6 +37,8 @@ drawing_parser = DrawingParser()
 mark_detector = MarkDetector()
 ocr_recognizer = OCRRecognizer()
 text_associator = TextAssociator()
+relationship_builder = RelationshipBuilder()
+diagram_generator = DiagramGenerator()
 
 _task_store: dict[str, dict] = {}
 
@@ -193,3 +202,215 @@ async def get_results(task_id: str):
         associations=task.get("associations", []),
         mark_list=task.get("mark_list", []),
     )
+
+
+@router.post("/build-tree", response_model=AssemblyTreeResponse)
+async def build_assembly_tree(request: DiagramRequest):
+    task_id = request.task_id
+    if task_id not in _task_store:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    task = _task_store[task_id]
+    associations = task.get("associations", [])
+    if not associations:
+        raise HTTPException(status_code=400, detail="No associations found. Please run associate first.")
+
+    detected_marks = task.get("detected_marks", [])
+
+    tree = relationship_builder.build_assembly_tree(
+        associations=associations,
+        detected_marks=detected_marks,
+        root_part=request.root_part,
+    )
+
+    exploded_positions = relationship_builder.compute_exploded_positions(
+        tree=tree,
+        spacing=request.explode_spacing,
+        direction=request.direction,
+    )
+
+    for node in tree.nodes:
+        if node.mark_number in exploded_positions:
+            node.exploded_position = exploded_positions[node.mark_number]
+
+    response = diagram_generator.generate_assembly_tree_response(
+        tree=tree,
+        task_id=task_id,
+    )
+
+    task["assembly_tree"] = tree
+    task["exploded_positions"] = exploded_positions
+    task["diagram_request"] = request.model_dump()
+
+    return response
+
+
+@router.post("/exploded-view", response_model=ExplodedViewResponse)
+async def generate_exploded_view(request: DiagramRequest):
+    task_id = request.task_id
+    if task_id not in _task_store:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    task = _task_store[task_id]
+    associations = task.get("associations", [])
+    if not associations:
+        raise HTTPException(status_code=400, detail="No associations found. Please run associate first.")
+
+    detected_marks = task.get("detected_marks", [])
+
+    tree = task.get("assembly_tree")
+    if tree is None:
+        tree = relationship_builder.build_assembly_tree(
+            associations=associations,
+            detected_marks=detected_marks,
+            root_part=request.root_part,
+        )
+        task["assembly_tree"] = tree
+
+    exploded_positions = task.get("exploded_positions")
+    if exploded_positions is None:
+        exploded_positions = relationship_builder.compute_exploded_positions(
+            tree=tree,
+            spacing=request.explode_spacing,
+            direction=request.direction,
+        )
+        task["exploded_positions"] = exploded_positions
+
+    image_shape = task.get("image_shape", (600, 800, 3))
+    img_h, img_w = image_shape[:2]
+
+    exploded = diagram_generator.generate_exploded_view(
+        tree=tree,
+        exploded_positions=exploded_positions,
+        image_width=max(img_w, 1000),
+        image_height=max(img_h, 800),
+        padding=80,
+    )
+    exploded.task_id = task_id
+
+    svg_path = Path(settings.RESULT_DIR) / f"{task_id}_exploded.svg"
+    svg_path.write_text(exploded.svg_content, encoding="utf-8")
+    task["exploded_svg_path"] = str(svg_path)
+
+    return exploded
+
+
+@router.get("/exploded-view/{task_id}/svg", responses={200: {"content": {"image/svg+xml": {}}}})
+async def get_exploded_svg(task_id: str):
+    from fastapi.responses import Response
+
+    if task_id not in _task_store:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    task = _task_store[task_id]
+    svg_path = task.get("exploded_svg_path")
+    svg_content = task.get("exploded_svg_content")
+
+    if svg_content is None and svg_path and Path(svg_path).exists():
+        svg_content = Path(svg_path).read_text(encoding="utf-8")
+
+    if svg_content is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Exploded view not generated. Call POST /exploded-view first.",
+        )
+
+    return Response(content=svg_content, media_type="image/svg+xml")
+
+
+@router.get("/tree-view/{task_id}/svg", responses={200: {"content": {"image/svg+xml": {}}}})
+async def get_tree_svg(task_id: str):
+    from fastapi.responses import Response
+
+    if task_id not in _task_store:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    task = _task_store[task_id]
+    tree = task.get("assembly_tree")
+
+    if tree is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Assembly tree not built. Call POST /build-tree first.",
+        )
+
+    svg_content = diagram_generator.generate_tree_diagram_svg(tree)
+
+    svg_path = Path(settings.RESULT_DIR) / f"{task_id}_tree.svg"
+    svg_path.write_text(svg_content, encoding="utf-8")
+    task["tree_svg_path"] = str(svg_path)
+
+    return Response(content=svg_content, media_type="image/svg+xml")
+
+
+@router.post("/generate-diagrams", response_model=DiagramResult)
+async def generate_all_diagrams(request: DiagramRequest):
+    task_id = request.task_id
+    if task_id not in _task_store:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    tree_resp = await build_assembly_tree(request)
+    exploded_resp = await generate_exploded_view(request)
+
+    result = DiagramResult(
+        task_id=task_id,
+        assembly_tree=tree_resp,
+        exploded_view=exploded_resp,
+        generated_at=datetime.now().isoformat(),
+    )
+
+    _task_store[task_id]["diagram_result"] = result.model_dump()
+
+    return result
+
+
+@router.get("/diagrams/{task_id}", response_model=DiagramResult)
+async def get_diagrams(task_id: str):
+    if task_id not in _task_store:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    task = _task_store[task_id]
+    diagram_data = task.get("diagram_result")
+    if diagram_data is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Diagrams not generated. Call POST /generate-diagrams first.",
+        )
+
+    return DiagramResult(**diagram_data)
+
+
+@router.get("/tree-view/{task_id}/mermaid")
+async def get_mermaid_tree(task_id: str):
+    if task_id not in _task_store:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    task = _task_store[task_id]
+    tree = task.get("assembly_tree")
+
+    if tree is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Assembly tree not built. Call POST /build-tree first.",
+        )
+
+    mermaid = relationship_builder.tree_to_mermaid(tree)
+    return {"task_id": task_id, "mermaid": mermaid}
+
+
+@router.get("/tree-view/{task_id}/newick")
+async def get_newick_tree(task_id: str):
+    if task_id not in _task_store:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    task = _task_store[task_id]
+    tree = task.get("assembly_tree")
+
+    if tree is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Assembly tree not built. Call POST /build-tree first.",
+        )
+
+    newick = relationship_builder.tree_to_newick(tree)
+    return {"task_id": task_id, "newick": newick}

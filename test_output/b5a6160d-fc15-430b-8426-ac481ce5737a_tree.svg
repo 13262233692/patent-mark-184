@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="650" height="280"
+     viewBox="0 0 650 280">
+  <defs>
+    <linearGradient id="treeBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#ffffff;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#f5f5f5;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+
+  <rect x="0" y="0" width="650" height="280" fill="url(#treeBgGrad)"/>
+
+  <g id="tree_connections">
+  <path d="M140.0,70.0 V120.0 H-100.0 V170.0" fill="none" stroke="#7e57c2" stroke-width="2"/>
+  <path d="M140.0,70.0 V120.0 H60.0 V170.0" fill="none" stroke="#ffa726" stroke-width="2"/>
+  <path d="M140.0,70.0 V120.0 H220.0 V170.0" fill="none" stroke="#7e57c2" stroke-width="2"/>
+  <path d="M140.0,70.0 V120.0 H380.0 V170.0" fill="none" stroke="#7e57c2" stroke-width="2"/>
+  </g>
+
+  <g id="tree_nodes">
+  <rect x="70.0" y="20.0" width="140" height="50" rx="8" ry="8" fill="#e1f5fe" stroke="#0288d1" stroke-width="2" data-mark="10" data-type="assembly"/>
+  <rect x="-170.0" y="170.0" width="140" height="50" rx="8" ry="8" fill="#e8f5e9" stroke="#388e3c" stroke-width="2" data-mark="20" data-type="part"/>
+  <rect x="-10.0" y="170.0" width="140" height="50" rx="8" ry="8" fill="#fff3e0" stroke="#f57c00" stroke-width="2" data-mark="40" data-type="fastener"/>
+  <rect x="150.0" y="170.0" width="140" height="50" rx="8" ry="8" fill="#e8f5e9" stroke="#388e3c" stroke-width="2" data-mark="60" data-type="part"/>
+  <rect x="310.0" y="170.0" width="140" height="50" rx="8" ry="8" fill="#f3e5f5" stroke="#7b1fa2" stroke-width="2" data-mark="50" data-type="subassembly"/>
+  <rect x="260.0" y="20.0" width="140" height="50" rx="8" ry="8" fill="#e8f5e9" stroke="#388e3c" stroke-width="2" data-mark="2" data-type="part"/>
+  <rect x="450.0" y="20.0" width="140" height="50" rx="8" ry="8" fill="#e1f5fe" stroke="#0288d1" stroke-width="2" data-mark="30" data-type="assembly"/>
+  </g>
+
+  <g id="tree_labels">
+  <text x="140.0" y="40.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#333333">10</text>
+  <text x="140.0" y="57.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#666666">壳体</text>
+  <text x="-100.0" y="190.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#333333">20</text>
+  <text x="-100.0" y="207.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#666666">盖板</text>
+  <text x="60.0" y="190.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#333333">40</text>
+  <text x="60.0" y="207.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#666666">连接件</text>
+  <text x="220.0" y="190.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#333333">60</text>
+  <text x="220.0" y="207.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#666666">中心轴</text>
+  <text x="380.0" y="190.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#333333">50</text>
+  <text x="380.0" y="207.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#666666">内部模块组件</text>
+  <text x="330.0" y="40.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#333333">2</text>
+  <text x="330.0" y="57.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#666666"></text>
+  <text x="520.0" y="40.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#333333">30</text>
+  <text x="520.0" y="57.0" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#666666">底座</text>
+  </g>
+
+  <text x="325.0" y="270" text-anchor="middle" font-family="Arial" font-size="10" fill="#999999">
+    Assembly Tree | Parts: 7 | Depth: 1
+  </text>
+</svg>

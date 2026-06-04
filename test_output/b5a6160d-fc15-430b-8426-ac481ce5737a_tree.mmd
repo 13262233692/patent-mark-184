@@ -1,0 +1,17 @@
+graph TD
+    10["10-壳体"]:::assembly
+    20["20-盖板"]:::part
+    40["40-连接件"]:::fastener
+    60["60-中心轴"]:::part
+    50["50-内部模块组件"]:::subassembly
+    2["2-"]:::part
+    30["30-底座"]:::assembly
+    10--包含-->20
+    10-.fasten.->40
+    10--包含-->60
+    10--包含-->50
+
+    classDef assembly fill:#e1f5fe,stroke:#0288d1,stroke-width:2px
+    classDef subassembly fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    classDef part fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    classDef fastener fill:#fff3e0,stroke:#f57c00,stroke-width:2px

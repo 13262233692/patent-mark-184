@@ -93,3 +93,62 @@ class HealthResponse(BaseModel):
     status: str
     version: str
     model_loaded: bool
+
+
+class PartNode(BaseModel):
+    mark_number: str
+    description: str
+    level: int = Field(default=0, ge=0, description="Tree depth level, root=0")
+    parent: Optional[str] = Field(default=None, description="Parent mark number")
+    children: list[str] = Field(default_factory=list, description="Child mark numbers")
+    position: tuple[float, float] = Field(default=(0.0, 0.0), description="Original center position in drawing")
+    exploded_position: tuple[float, float, float] = Field(default=(0.0, 0.0, 0.0), description="3D position for exploded view (x,y,z)")
+    part_type: str = Field(default="part", description="assembly, subassembly, part, fastener")
+    bounding_box: Optional[BoundingBox] = None
+
+
+class ConnectionEdge(BaseModel):
+    source: str
+    target: str
+    connection_type: str = Field(default="connect", description="connect, contain, fasten, attach")
+    confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+    description: str = Field(default="")
+
+
+class AssemblyTree(BaseModel):
+    root_part: str
+    nodes: list[PartNode] = Field(default_factory=list)
+    edges: list[ConnectionEdge] = Field(default_factory=list)
+    depth: int = Field(default=0, description="Max depth of the tree")
+    total_parts: int = Field(default=0)
+
+
+class DiagramRequest(BaseModel):
+    task_id: str
+    root_part: Optional[str] = Field(default=None, description="Root part number for assembly tree")
+    explode_spacing: float = Field(default=80.0, description="Spacing between exploded layers")
+    direction: tuple[float, float] = Field(default=(0.7, 0.7), description="Explosion direction vector")
+
+
+class ExplodedViewResponse(BaseModel):
+    task_id: str
+    svg_content: str
+    width: int
+    height: int
+    part_count: int
+    bounding_boxes: dict[str, BoundingBox] = Field(default_factory=dict)
+
+
+class AssemblyTreeResponse(BaseModel):
+    task_id: str
+    tree: AssemblyTree
+    mermaid_code: str = Field(default="", description="Mermaid.js diagram code")
+    newick_format: str = Field(default="", description="Newick tree format")
+    json_data: dict = Field(default_factory=dict)
+
+
+class DiagramResult(BaseModel):
+    task_id: str
+    assembly_tree: Optional[AssemblyTreeResponse] = None
+    exploded_view: Optional[ExplodedViewResponse] = None
+    generated_at: str = ""
